@@ -5,13 +5,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let metrics = MetricMenuSection()
     private var character: CharacterSpriteView?
     private var sleepMonitor: SleepMonitor?
-
-    private lazy var sampler = MetricsSampler(didSampleCPU: { [weak self] cpu, filtered in
+    private lazy var sampler = MetricsSampler(didSampleCPU: { [weak self] cpu in
         guard let self else { return }
+        
         metrics.updateCPU(cpu, button: item.button)
-        character?.update(cpu: cpu.usage, filteredUsage: filtered)
+        character?.update(cpu: cpu.usage)
     }, didSampleMemory: { [weak self] usage in
-        self?.metrics.updateMemory(usage)
+        guard let self else { return }
+
+        metrics.updateMemory(usage)
     })
     private lazy var menuController = StatusMenuController(metrics: metrics, sampler: sampler)
 

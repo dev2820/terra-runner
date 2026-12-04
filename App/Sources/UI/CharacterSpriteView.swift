@@ -10,7 +10,8 @@ final class CharacterSpriteView: NSView {
     private let walkingFrames = CharacterSpriteView.loadFrames(named: "walker")
     private let runningFrames = CharacterSpriteView.loadFrames(named: "runner")
     private var activity = Activity.breathing
-    private var filteredUsage: Double?
+    private var displayedBand: Int?
+    private var pendingBand: Int?
     private var fps = 0
     private var displayedActivity: Activity?
 
@@ -34,18 +35,30 @@ final class CharacterSpriteView: NSView {
     // Keep the native status button responsible for clicks and menu tracking.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func update(cpu: Double?, filteredUsage: Double?) {
-        switch cpu ?? 0 {
-        case ..<0.3: activity = .breathing
-        case ..<0.6: activity = .walking
+    func update(cpu: Double?) {
+        guard let cpu else {
+            activity = .breathing
+            pause()
+            return
+        }
+        let band = Int(cpu * 10)
+        if let displayedBand, abs(band - displayedBand) == 1, pendingBand != band {
+            pendingBand = band
+            return
+        }
+        pendingBand = nil
+        displayedBand = band
+        switch band {
+        case 0..<3: activity = .breathing
+        case 3..<6: activity = .walking
         default: activity = .running
         }
-        self.filteredUsage = filteredUsage
         updateAnimation()
     }
 
     func pause() {
-        filteredUsage = nil
+        pendingBand = nil
+        displayedBand = nil
         updateAnimation()
     }
 
@@ -69,12 +82,11 @@ final class CharacterSpriteView: NSView {
 
     @objc private func updateAnimation() {
         var targetFPS = 0
-        if let filteredUsage, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            let band = Int(filteredUsage * 10)
+        if let band = displayedBand, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             switch activity {
-            case .breathing: targetFPS = [4, 8, 12][min(band, 2)]
-            case .walking: targetFPS = [4, 8, 12][min(max(band - 3, 0), 2)]
-            case .running: targetFPS = [16, 20, 24, 28, 32][min(max(band - 6, 0), 4)]
+            case .breathing: targetFPS = [4, 8, 12][band]
+            case .walking: targetFPS = [4, 8, 12][band - 3]
+            case .running: targetFPS = [16, 20, 24, 28, 32][band - 6]
             }
         }
         guard targetFPS != fps || displayedActivity != activity else { return }

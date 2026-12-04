@@ -9,15 +9,15 @@ final class MetricsSampler {
     private let cpuIntervalKey = "cpuRefreshIntervalSeconds"
     private let memoryIntervalKey = "memoryRefreshIntervalSeconds"
     private var cpuSampler = CPUSampler()
-    private var filteredUsage: Double?
+    private var hasCPUReading = false
     private var cpuTimer: Timer?
     private var memoryTimer: Timer?
     private var storageTimer: Timer?
     private var didReadStorage: ((StorageUsage?) -> Void)?
-    private let didSampleCPU: (CPUSample, Double?) -> Void
+    private let didSampleCPU: (CPUSample) -> Void
     private let didSampleMemory: (Double?) -> Void
 
-    init(didSampleCPU: @escaping (CPUSample, Double?) -> Void, didSampleMemory: @escaping (Double?) -> Void) {
+    init(didSampleCPU: @escaping (CPUSample) -> Void, didSampleMemory: @escaping (Double?) -> Void) {
         self.didSampleCPU = didSampleCPU
         self.didSampleMemory = didSampleMemory
         let defaults = UserDefaults.standard
@@ -68,7 +68,7 @@ final class MetricsSampler {
         memoryTimer = nil
         storageTimer?.invalidate()
         storageTimer = nil
-        filteredUsage = nil
+        hasCPUReading = false
     }
 
     deinit { pause() }
@@ -142,12 +142,9 @@ final class MetricsSampler {
 
     private func sampleCPU() {
         let cpu = cpuSampler.read()
-        if let raw = cpu.usage {
-            if filteredUsage == nil { Logger().info("CPU sampling started") }
-            filteredUsage = filteredUsage.map { ($0 + raw) / 2 } ?? raw
-        } else {
-            filteredUsage = nil
-        }
-        didSampleCPU(cpu, filteredUsage)
+        let hasUsage = cpu.usage != nil
+        if hasUsage && !hasCPUReading { Logger().info("CPU sampling started") }
+        hasCPUReading = hasUsage
+        didSampleCPU(cpu)
     }
 }
