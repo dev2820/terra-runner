@@ -1,62 +1,77 @@
 import Foundation
 import OSLog
 
-struct MetricsSample {
-    let cpu: CPUSample
-    let filteredCPU: Double?
-    let memory: Double?
-}
-
 final class MetricsSampler {
     static let intervalRange = 1...60
     static let storageMinuteRange = 1...60
     private let storageMinutesKey = "storageRefreshIntervalMinutes"
     private let storageOnlyOnOpenKey = "storageOnlyOnMenuOpen"
-    private let intervalKey = "cpuRefreshIntervalSeconds"
+    private let cpuIntervalKey = "cpuRefreshIntervalSeconds"
+    private let memoryIntervalKey = "memoryRefreshIntervalSeconds"
     private var cpuSampler = CPUSampler()
     private var filteredUsage: Double?
-    private var timer: Timer?
+    private var cpuTimer: Timer?
+    private var memoryTimer: Timer?
     private var storageTimer: Timer?
     private var didReadStorage: ((StorageUsage?) -> Void)?
-    private let didSample: (MetricsSample) -> Void
+    private let didSampleCPU: (CPUSample, Double?) -> Void
+    private let didSampleMemory: (Double?) -> Void
 
-    init(didSample: @escaping (MetricsSample) -> Void) {
-        self.didSample = didSample
+    init(didSampleCPU: @escaping (CPUSample, Double?) -> Void, didSampleMemory: @escaping (Double?) -> Void) {
+        self.didSampleCPU = didSampleCPU
+        self.didSampleMemory = didSampleMemory
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: memoryIntervalKey) == nil {
+            defaults.set(cpuInterval, forKey: memoryIntervalKey)
+        }
     }
 
-    var interval: Int {
-        let value = UserDefaults.standard.integer(forKey: intervalKey)
+    private func seconds(forKey key: String) -> Int {
+        let value = UserDefaults.standard.integer(forKey: key)
         return Self.intervalRange.contains(value) ? value : 3
     }
 
-    func setInterval(_ seconds: Int) {
-        guard Self.intervalRange.contains(seconds), seconds != interval else { return }
-        UserDefaults.standard.set(seconds, forKey: intervalKey)
-        guard timer != nil else { return }
-        _ = cpuSampler.read()
-        scheduleTimer()
+    var cpuInterval: Int {
+        get { seconds(forKey: cpuIntervalKey) }
+        set {
+            guard Self.intervalRange.contains(newValue), newValue != cpuInterval else { return }
+            UserDefaults.standard.set(newValue, forKey: cpuIntervalKey)
+            guard cpuTimer != nil else { return }
+            _ = cpuSampler.read()
+            scheduleCPU()
+        }
+    }
+
+    var memoryInterval: Int {
+        get { seconds(forKey: memoryIntervalKey) }
+        set {
+            guard Self.intervalRange.contains(newValue), newValue != memoryInterval else { return }
+            UserDefaults.standard.set(newValue, forKey: memoryIntervalKey)
+            if memoryTimer != nil { scheduleMemory() }
+        }
     }
 
     func resume() {
-        guard timer == nil else { return }
+        guard cpuTimer == nil else { return }
         cpuSampler = CPUSampler()
-        sample()
-        scheduleTimer()
+        sampleCPU()
+        sampleMemory()
+        scheduleCPU()
+        scheduleMemory()
         scheduleStorageTimer()
     }
 
     func pause() {
-        timer?.invalidate()
-        timer = nil
+        cpuTimer?.invalidate()
+        cpuTimer = nil
+        memoryTimer?.invalidate()
+        memoryTimer = nil
         storageTimer?.invalidate()
         storageTimer = nil
         filteredUsage = nil
     }
 
-    deinit {
-        timer?.invalidate()
-        storageTimer?.invalidate()
-    }
+    deinit { pause() }
 
     var storageOnlyOnOpen: Bool {
         get { UserDefaults.standard.bool(forKey: storageOnlyOnOpenKey) }
@@ -81,7 +96,7 @@ final class MetricsSampler {
 
     func startStorageUpdates(_ didRead: @escaping (StorageUsage?) -> Void) {
         didReadStorage = didRead
-        guard timer != nil else { return }
+        guard cpuTimer != nil else { return }
         didRead(StorageUsage.startupVolume())
         scheduleStorageTimer()
     }
@@ -95,26 +110,37 @@ final class MetricsSampler {
     private func scheduleStorageTimer() {
         storageTimer?.invalidate()
         storageTimer = nil
-        guard timer != nil, let didReadStorage, !storageOnlyOnOpen else { return }
-        let interval = TimeInterval(storageMinutes * 60)
-        let timer = Timer(fire: Date(timeIntervalSinceNow: interval), interval: interval, repeats: true) { _ in
+        guard cpuTimer != nil, let didReadStorage, !storageOnlyOnOpen else { return }
+        storageTimer = repeatingTimer(seconds: storageMinutes * 60) {
             didReadStorage(StorageUsage.startupVolume())
         }
-        RunLoop.main.add(timer, forMode: .common)
-        storageTimer = timer
     }
 
-    private func scheduleTimer() {
-        timer?.invalidate()
-        let timer = Timer(timeInterval: Double(interval), repeats: true) { [weak self] _ in
-            self?.sample()
+    private func scheduleCPU() {
+        cpuTimer?.invalidate()
+        cpuTimer = repeatingTimer(seconds: cpuInterval, tolerance: 0.08) { [weak self] in self?.sampleCPU() }
+    }
+
+    private func scheduleMemory() {
+        memoryTimer?.invalidate()
+        memoryTimer = repeatingTimer(seconds: memoryInterval, tolerance: 0.08) { [weak self] in
+            self?.sampleMemory()
         }
-        timer.tolerance = timer.timeInterval * 0.08
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
-    private func sample() {
+    private func repeatingTimer(seconds: Int, tolerance: Double = 0, sample: @escaping () -> Void) -> Timer {
+        let interval = TimeInterval(seconds)
+        let timer = Timer(fire: Date(timeIntervalSinceNow: interval), interval: interval, repeats: true) { _ in
+            sample()
+        }
+        timer.tolerance = interval * tolerance
+        RunLoop.main.add(timer, forMode: .common)
+        return timer
+    }
+
+    private func sampleMemory() { didSampleMemory(systemMemoryUsage()) }
+
+    private func sampleCPU() {
         let cpu = cpuSampler.read()
         if let raw = cpu.usage {
             if filteredUsage == nil { Logger().info("CPU sampling started") }
@@ -122,6 +148,6 @@ final class MetricsSampler {
         } else {
             filteredUsage = nil
         }
-        didSample(MetricsSample(cpu: cpu, filteredCPU: filteredUsage, memory: systemMemoryUsage()))
+        didSampleCPU(cpu, filteredUsage)
     }
 }

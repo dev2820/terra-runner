@@ -7,11 +7,13 @@ final class Runner: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var cat: CatSpriteView?
     private var sleepMonitor: SleepMonitor?
 
-    private lazy var sampler = MetricsSampler { [weak self] sample in
+    private lazy var sampler = MetricsSampler(didSampleCPU: { [weak self] cpu, filtered in
         guard let self else { return }
-        metrics.update(sample, button: item.button)
-        cat?.update(cpu: sample.cpu.usage, filteredUsage: sample.filteredCPU)
-    }
+        metrics.updateCPU(cpu, button: item.button)
+        cat?.update(cpu: cpu.usage, filteredUsage: filtered)
+    }, didSampleMemory: { [weak self] usage in
+        self?.metrics.updateMemory(usage)
+    })
     private lazy var settingsWindow = IntervalSettingsWindow(sampler: sampler)
 
     func applicationDidFinishLaunching(_ notification: Notification) {

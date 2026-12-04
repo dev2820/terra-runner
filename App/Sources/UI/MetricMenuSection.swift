@@ -4,18 +4,20 @@ final class MetricMenuSection {
     private let cpuRow = NSMenuItem()
     private let memoryRow = NSMenuItem()
     private let storageRow = NSMenuItem()
-    private let storageView = StorageGagueRow(metric: "저장 공간")
+    private let storageView = StorageGagueRow(metric: "Storage")
     private let cpuGraph = MetricGraphRow(metric: "CPU")
-    private let memoryGraph = MetricGraphRow(metric: "메모리")
+    private let memoryGraph = MetricGraphRow(metric: "Memory")
     private var menuIsOpen = false
 
     func addRows(to menu: NSMenu) {
         cpuRow.view = cpuGraph
         cpuRow.isEnabled = false
         menu.addItem(cpuRow)
+        menu.addItem(.separator())
         memoryRow.view = memoryGraph
         memoryRow.isEnabled = false
         menu.addItem(memoryRow)
+        menu.addItem(.separator())
         storageRow.view = storageView
         storageRow.isEnabled = false
         menu.addItem(storageRow)
@@ -23,36 +25,36 @@ final class MetricMenuSection {
 
     func menuWillOpen() {
         menuIsOpen = true
-        refreshGraphs()
-    }
-
-    func menuDidClose() { menuIsOpen = false }
-
-    private func refreshGraphs() {
         cpuGraph.needsDisplay = true
         memoryGraph.needsDisplay = true
     }
 
+    func menuDidClose() { menuIsOpen = false }
+
     func updateStorage(_ storage: StorageUsage?) {
         let reading = storage?.reading ?? "측정할 수 없음"
-        storageRow.title = "저장 공간   " + reading
+        storageRow.title = "Storage   " + reading
         storageView.update(usedFraction: storage?.usedFraction, reading: reading)
     }
 
-    func update(_ sample: MetricsSample, button: NSStatusBarButton?) {
+    func updateCPU(_ cpu: CPUSample, button: NSStatusBarButton?) {
         let cpuReading: String
-        switch sample.cpu {
+        switch cpu {
         case .usage(let raw): cpuReading = raw.formatted(.percent.precision(.fractionLength(1)))
         case .waiting: cpuReading = "측정 중"
         case .unavailable: cpuReading = "측정할 수 없음"
         }
-        let memoryReading = sample.memory?.formatted(.percent.precision(.fractionLength(1))) ?? "측정할 수 없음"
         cpuRow.title = "CPU   \(cpuReading)"
-        memoryRow.title = "메모리   \(memoryReading)"
-        cpuGraph.record(usage: sample.cpu.usage, reading: cpuReading)
-        memoryGraph.record(usage: sample.memory, reading: memoryReading)
-        if menuIsOpen { refreshGraphs() }
+        cpuGraph.record(usage: cpu.usage, reading: cpuReading)
+        if menuIsOpen { cpuGraph.needsDisplay = true }
         button?.toolTip = "\(ProcessInfo.processInfo.processName) · \(cpuRow.title)"
         button?.setAccessibilityValue(cpuRow.title)
+    }
+
+    func updateMemory(_ usage: Double?) {
+        let reading = usage?.formatted(.percent.precision(.fractionLength(1))) ?? "측정할 수 없음"
+        memoryRow.title = "Memory   \(reading)"
+        memoryGraph.record(usage: usage, reading: reading)
+        if menuIsOpen { memoryGraph.needsDisplay = true }
     }
 }
