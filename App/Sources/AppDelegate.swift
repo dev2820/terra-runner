@@ -10,10 +10,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         metrics.updateCPU(cpu, button: item.button)
         character?.update(cpu: cpu.usage)
-    }, didSampleMemory: { [weak self] usage in
+    }, didSampleMemory: { [weak self] memory in
         guard let self else { return }
 
-        metrics.updateMemory(usage)
+        metrics.updateMemory(memory)
+    }, didSampleStorage: { [weak self] storage in
+        guard let self else { return }
+
+        metrics.updateStorage(storage)
     })
     private lazy var menuController = StatusMenuController(metrics: metrics, sampler: sampler)
 

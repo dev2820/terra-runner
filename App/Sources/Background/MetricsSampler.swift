@@ -9,17 +9,25 @@ final class MetricsSampler {
     private let cpuIntervalKey = "cpuRefreshIntervalSeconds"
     private let memoryIntervalKey = "memoryRefreshIntervalSeconds"
     private var cpuSampler = CPUSampler()
+    private let memorySampler = MemorySampler()
+    private let storageSampler = StorageSampler()
     private var hasCPUReading = false
     private var cpuTimer: Timer?
     private var memoryTimer: Timer?
     private var storageTimer: Timer?
-    private var didReadStorage: ((StorageUsage?) -> Void)?
+    private var storageUpdatesActive = false
     private let didSampleCPU: (CPUSample) -> Void
-    private let didSampleMemory: (Double?) -> Void
+    private let didSampleMemory: (MemorySample) -> Void
+    private let didSampleStorage: (StorageSample) -> Void
 
-    init(didSampleCPU: @escaping (CPUSample) -> Void, didSampleMemory: @escaping (Double?) -> Void) {
+    init(
+        didSampleCPU: @escaping (CPUSample) -> Void,
+        didSampleMemory: @escaping (MemorySample) -> Void,
+        didSampleStorage: @escaping (StorageSample) -> Void
+    ) {
         self.didSampleCPU = didSampleCPU
         self.didSampleMemory = didSampleMemory
+        self.didSampleStorage = didSampleStorage
         let defaults = UserDefaults.standard
         if defaults.object(forKey: memoryIntervalKey) == nil {
             defaults.set(cpuInterval, forKey: memoryIntervalKey)
@@ -94,25 +102,25 @@ final class MetricsSampler {
         }
     }
 
-    func startStorageUpdates(_ didRead: @escaping (StorageUsage?) -> Void) {
-        didReadStorage = didRead
+    func startStorageUpdates() {
+        storageUpdatesActive = true
         guard cpuTimer != nil else { return }
-        didRead(StorageUsage.startupVolume())
+        sampleStorage()
         scheduleStorageTimer()
     }
 
     func stopStorageUpdates() {
         storageTimer?.invalidate()
         storageTimer = nil
-        didReadStorage = nil
+        storageUpdatesActive = false
     }
 
     private func scheduleStorageTimer() {
         storageTimer?.invalidate()
         storageTimer = nil
-        guard cpuTimer != nil, let didReadStorage, !storageOnlyOnOpen else { return }
-        storageTimer = repeatingTimer(seconds: storageMinutes * 60) {
-            didReadStorage(StorageUsage.startupVolume())
+        guard cpuTimer != nil, storageUpdatesActive, !storageOnlyOnOpen else { return }
+        storageTimer = repeatingTimer(seconds: storageMinutes * 60) { [weak self] in
+            self?.sampleStorage()
         }
     }
 
@@ -138,7 +146,9 @@ final class MetricsSampler {
         return timer
     }
 
-    private func sampleMemory() { didSampleMemory(systemMemoryUsage()) }
+    private func sampleMemory() { didSampleMemory(memorySampler.read()) }
+
+    private func sampleStorage() { didSampleStorage(storageSampler.read()) }
 
     private func sampleCPU() {
         let cpu = cpuSampler.read()

@@ -36,7 +36,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         approvalRow.isHidden = !LoginItem.requiresApproval
         metrics.menuWillOpen()
-        sampler.startStorageUpdates(metrics.updateStorage)
+        sampler.startStorageUpdates()
     }
 
     func menuDidClose(_ menu: NSMenu) {

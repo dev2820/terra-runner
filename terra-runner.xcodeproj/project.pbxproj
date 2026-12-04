@@ -12,7 +12,7 @@ objects = {
 000000000000000000000202 = { isa = PBXBuildFile; fileRef = 000000000000000000000102; };
 000000000000000000000103 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetricsSampler.swift"; sourceTree = "<group>"; };
 000000000000000000000203 = { isa = PBXBuildFile; fileRef = 000000000000000000000103; };
-000000000000000000000104 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StorageUsage.swift"; sourceTree = "<group>"; };
+000000000000000000000104 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StorageSampler.swift"; sourceTree = "<group>"; };
 000000000000000000000204 = { isa = PBXBuildFile; fileRef = 000000000000000000000104; };
 000000000000000000000105 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoginItem.swift"; sourceTree = "<group>"; };
 000000000000000000000205 = { isa = PBXBuildFile; fileRef = 000000000000000000000105; };

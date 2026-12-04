@@ -31,10 +31,23 @@ final class MetricMenuSection {
 
     func menuDidClose() { menuIsOpen = false }
 
-    func updateStorage(_ storage: StorageUsage?) {
-        let reading = storage?.reading ?? "측정할 수 없음"
+    func updateStorage(_ storage: StorageSample) {
+        func gigabytes(_ bytes: Int) -> String {
+            (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(0))) + " GB"
+        }
+
+        let reading: String
+        let usedFraction: Double?
+        switch storage {
+        case .available(let usage, let total):
+            reading = "\(gigabytes(usage)) / \(gigabytes(total))"
+            usedFraction = Double(usage) / Double(total)
+        case .unavailable:
+            reading = "측정할 수 없음"
+            usedFraction = nil
+        }
         storageRow.title = "Storage   " + reading
-        storageView.update(usedFraction: storage?.usedFraction, reading: reading)
+        storageView.update(usedFraction: usedFraction, reading: reading)
     }
 
     func updateCPU(_ cpu: CPUSample, button: NSStatusBarButton?) {
@@ -51,7 +64,8 @@ final class MetricMenuSection {
         button?.setAccessibilityValue(cpuRow.title)
     }
 
-    func updateMemory(_ usage: Double?) {
+    func updateMemory(_ memory: MemorySample) {
+        let usage = memory.usage
         let reading = usage?.formatted(.percent.precision(.fractionLength(1))) ?? "측정할 수 없음"
         memoryRow.title = "Memory   \(reading)"
         memoryGraph.record(usage: usage, reading: reading)
