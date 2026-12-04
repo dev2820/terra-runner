@@ -8,15 +8,17 @@ final class SleepMonitor: NSObject {
     init(didChange: @escaping (Bool) -> Void) {
         self.didChange = didChange
         super.init()
-        let center = NSWorkspace.shared.notificationCenter
+        
+        let notifier = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
                      NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
-            center.addObserver(self, selector: #selector(powerChanged(_:)), name: name, object: nil)
+            notifier.addObserver(self, selector: #selector(powerChanged(_:)), name: name, object: nil)
         }
     }
 
     @objc private func powerChanged(_ note: Notification) {
         let wasSleeping = systemSleeping || screensSleeping
+        
         switch note.name {
         case NSWorkspace.willSleepNotification: systemSleeping = true
         case NSWorkspace.didWakeNotification: systemSleeping = false
@@ -24,6 +26,7 @@ final class SleepMonitor: NSObject {
         case NSWorkspace.screensDidWakeNotification: screensSleeping = false
         default: return
         }
+        
         let sleeping = systemSleeping || screensSleeping
         if sleeping != wasSleeping { didChange(sleeping) }
     }
