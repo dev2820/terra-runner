@@ -4,7 +4,7 @@ archiveVersion = 1;
 classes = {};
 objectVersion = 56;
 objects = {
-000000000000000000000100 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatSpriteView.swift"; sourceTree = "<group>"; };
+000000000000000000000100 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharacterSpriteView.swift"; sourceTree = "<group>"; };
 000000000000000000000200 = { isa = PBXBuildFile; fileRef = 000000000000000000000100; };
 000000000000000000000101 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetricMenuRow.swift"; sourceTree = "<group>"; };
 000000000000000000000201 = { isa = PBXBuildFile; fileRef = 000000000000000000000101; };

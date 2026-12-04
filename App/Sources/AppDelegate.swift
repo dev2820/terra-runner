@@ -4,13 +4,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var item = NSStatusBar.system.statusItem(withLength: 40)
     private let metrics = MetricMenuSection()
     private let approvalRow = NSMenuItem()
-    private var cat: CatSpriteView?
+    private var character: CharacterSpriteView?
     private var sleepMonitor: SleepMonitor?
 
     private lazy var sampler = MetricsSampler(didSampleCPU: { [weak self] cpu, filtered in
         guard let self else { return }
         metrics.updateCPU(cpu, button: item.button)
-        cat?.update(cpu: cpu.usage, filteredUsage: filtered)
+        character?.update(cpu: cpu.usage, filteredUsage: filtered)
     }, didSampleMemory: { [weak self] usage in
         self?.metrics.updateMemory(usage)
     })
@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = item.button {
-            cat = CatSpriteView(button: button)
+            character = CharacterSpriteView(button: button)
             button.setAccessibilityLabel(ProcessInfo.processInfo.processName)
         }
         configureMenu()
@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             if sleeping {
                 sampler.pause()
-                cat?.pause()
+                character?.pause()
             } else {
                 sampler.resume()
             }

@@ -2,13 +2,13 @@ import AppKit
 import ImageIO
 import QuartzCore
 
-final class CatSpriteView: NSView {
+final class CharacterSpriteView: NSView {
     private enum Activity { case breathing, walking, running }
 
     private let sprite = CALayer()
-    private let breathingFrames = CatSpriteView.loadFrames(named: "idle")
-    private let walkingFrames = CatSpriteView.loadFrames(named: "walker")
-    private let runningFrames = CatSpriteView.loadFrames(named: "runner")
+    private let breathingFrames = CharacterSpriteView.loadFrames(named: "idle")
+    private let walkingFrames = CharacterSpriteView.loadFrames(named: "walker")
+    private let runningFrames = CharacterSpriteView.loadFrames(named: "runner")
     private var activity = Activity.breathing
     private var filteredUsage: Double?
     private var fps = 0
