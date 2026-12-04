@@ -1,7 +1,6 @@
 import AppKit
 
 final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
-    static let range = 1...60
     private let field = NSTextField()
     private let applyButton = NSButton()
     private let save: (Int) -> Void
@@ -62,7 +61,7 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
 
     private var enteredSeconds: Int? {
         guard let value = Int(field.stringValue.trimmingCharacters(in: .whitespaces)),
-              Self.range.contains(value) else { return nil }
+              MetricsSampler.intervalRange.contains(value) else { return nil }
         return value
     }
 

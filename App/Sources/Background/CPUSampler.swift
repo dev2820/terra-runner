@@ -3,6 +3,11 @@ import Darwin
 enum CPUSample {
     case waiting, unavailable
     case usage(Double)
+
+    var usage: Double? {
+        if case .usage(let value) = self { return value }
+        return nil
+    }
 }
 
 struct CPUSampler {
