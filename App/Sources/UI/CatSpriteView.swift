@@ -3,13 +3,16 @@ import ImageIO
 import QuartzCore
 
 final class CatSpriteView: NSView {
+    private enum Activity { case breathing, walking, running }
+
     private let sprite = CALayer()
+    private let breathingFrames = CatSpriteView.loadFrames(named: "idle")
     private let walkingFrames = CatSpriteView.loadFrames(named: "walker")
     private let runningFrames = CatSpriteView.loadFrames(named: "runner")
-    private var isRunning = false
+    private var activity = Activity.breathing
     private var filteredUsage: Double?
     private var fps = 0
-    private var displayedGaitIsRunning: Bool?
+    private var displayedActivity: Activity?
 
     init(button: NSStatusBarButton) {
         let bounds = button.bounds
@@ -32,7 +35,11 @@ final class CatSpriteView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func update(cpu: Double?, filteredUsage: Double?) {
-        isRunning = (cpu ?? 0) >= 0.4
+        switch cpu ?? 0 {
+        case ..<0.3: activity = .breathing
+        case ..<0.6: activity = .walking
+        default: activity = .running
+        }
         self.filteredUsage = filteredUsage
         updateAnimation()
     }
@@ -63,13 +70,23 @@ final class CatSpriteView: NSView {
     @objc private func updateAnimation() {
         var targetFPS = 0
         if let filteredUsage, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            targetFPS = min(40, (Int(filteredUsage * 10) + 1) * 4)
+            let band = Int(filteredUsage * 10)
+            switch activity {
+            case .breathing: targetFPS = [4, 8, 12][min(band, 2)]
+            case .walking: targetFPS = [4, 8, 12][min(max(band - 3, 0), 2)]
+            case .running: targetFPS = [16, 20, 24, 28, 32][min(max(band - 6, 0), 4)]
+            }
         }
-        guard targetFPS != fps || displayedGaitIsRunning != isRunning else { return }
+        guard targetFPS != fps || displayedActivity != activity else { return }
         fps = targetFPS
-        displayedGaitIsRunning = isRunning
+        displayedActivity = activity
 
-        let frames = isRunning ? runningFrames : walkingFrames
+        let frames: [CGImage]
+        switch activity {
+        case .breathing: frames = breathingFrames
+        case .walking: frames = walkingFrames
+        case .running: frames = runningFrames
+        }
         let now = sprite.convertTime(CACurrentMediaTime(), from: nil)
         var phase = 0.0
         if let previous = sprite.animation(forKey: "gait") {

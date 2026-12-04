@@ -23,15 +23,17 @@ final class MetricMenuSection {
 
     func menuWillOpen() {
         menuIsOpen = true
-        refreshMenuMetrics()
+        refreshGraphs()
     }
 
     func menuDidClose() { menuIsOpen = false }
 
-    private func refreshMenuMetrics() {
+    private func refreshGraphs() {
         cpuGraph.needsDisplay = true
         memoryGraph.needsDisplay = true
-        let storage = StorageUsage.startupVolume()
+    }
+
+    func updateStorage(_ storage: StorageUsage?) {
         let reading = storage?.reading ?? "측정할 수 없음"
         storageRow.title = "저장 공간   " + reading
         storageView.update(usedFraction: storage?.usedFraction, reading: reading)
@@ -49,7 +51,7 @@ final class MetricMenuSection {
         memoryRow.title = "메모리   \(memoryReading)"
         cpuGraph.record(usage: sample.cpu.usage, reading: cpuReading)
         memoryGraph.record(usage: sample.memory, reading: memoryReading)
-        if menuIsOpen { refreshMenuMetrics() }
+        if menuIsOpen { refreshGraphs() }
         button?.toolTip = "\(ProcessInfo.processInfo.processName) · \(cpuRow.title)"
         button?.setAccessibilityValue(cpuRow.title)
     }

@@ -12,7 +12,7 @@ final class Runner: NSObject, NSApplicationDelegate, NSMenuDelegate {
         metrics.update(sample, button: item.button)
         cat?.update(cpu: sample.cpu.usage, filteredUsage: sample.filteredCPU)
     }
-    private lazy var settingsWindow = IntervalSettingsWindow(save: sampler.setInterval)
+    private lazy var settingsWindow = IntervalSettingsWindow(sampler: sampler)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = item.button {
@@ -58,13 +58,17 @@ final class Runner: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         approvalRow.isHidden = !LoginItem.requiresApproval
         metrics.menuWillOpen()
+        sampler.startStorageUpdates(metrics.updateStorage)
     }
 
-    func menuDidClose(_ menu: NSMenu) { metrics.menuDidClose() }
+    func menuDidClose(_ menu: NSMenu) {
+        sampler.stopStorageUpdates()
+        metrics.menuDidClose()
+    }
 
     @objc private func openLoginSettings() { LoginItem.openSettings() }
 
-    @objc private func openSettings() { settingsWindow.present(seconds: sampler.interval) }
+    @objc private func openSettings() { settingsWindow.present() }
 
     @objc private func openActivityMonitor() {
         let workspace = NSWorkspace.shared
