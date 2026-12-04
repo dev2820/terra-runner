@@ -4,7 +4,7 @@ import OSLog
 final class MetricsSampler {
     static let intervalRange = 1...60
     static let storageMinuteRange = 1...60
-    private let storageMinutesKey = "storageRefreshIntervalMinutes"
+    private let storageIntervalKey = "storageRefreshIntervalMinutes"
     private let storageOnlyOnOpenKey = "storageOnlyOnMenuOpen"
     private let cpuIntervalKey = "cpuRefreshIntervalSeconds"
     private let memoryIntervalKey = "memoryRefreshIntervalSeconds"
@@ -59,14 +59,36 @@ final class MetricsSampler {
         }
     }
 
+    var storageInterval: Int {
+        get {
+            let value = UserDefaults.standard.integer(forKey: storageIntervalKey)
+            return Self.storageMinuteRange.contains(value) ? value : 1
+        }
+        set {
+            guard Self.storageMinuteRange.contains(newValue), newValue != storageInterval else { return }
+            UserDefaults.standard.set(newValue, forKey: storageIntervalKey)
+            scheduleStorage()
+        }
+    }
+
+    var storageOnlyOnOpen: Bool {
+        get { UserDefaults.standard.bool(forKey: storageOnlyOnOpenKey) }
+        set {
+            guard newValue != storageOnlyOnOpen else { return }
+            UserDefaults.standard.set(newValue, forKey: storageOnlyOnOpenKey)
+            scheduleStorage()
+        }
+    }
+
     func resume() {
         guard cpuTimer == nil else { return }
         cpuSampler = CPUSampler()
+        
         sampleCPU()
         sampleMemory()
         scheduleCPU()
         scheduleMemory()
-        scheduleStorageTimer()
+        scheduleStorage()
     }
 
     func pause() {
@@ -81,32 +103,12 @@ final class MetricsSampler {
 
     deinit { pause() }
 
-    var storageOnlyOnOpen: Bool {
-        get { UserDefaults.standard.bool(forKey: storageOnlyOnOpenKey) }
-        set {
-            guard newValue != storageOnlyOnOpen else { return }
-            UserDefaults.standard.set(newValue, forKey: storageOnlyOnOpenKey)
-            scheduleStorageTimer()
-        }
-    }
-
-    var storageMinutes: Int {
-        get {
-            let value = UserDefaults.standard.integer(forKey: storageMinutesKey)
-            return Self.storageMinuteRange.contains(value) ? value : 1
-        }
-        set {
-            guard Self.storageMinuteRange.contains(newValue), newValue != storageMinutes else { return }
-            UserDefaults.standard.set(newValue, forKey: storageMinutesKey)
-            scheduleStorageTimer()
-        }
-    }
-
     func startStorageUpdates() {
         storageUpdatesActive = true
         guard cpuTimer != nil else { return }
+        
         sampleStorage()
-        scheduleStorageTimer()
+        scheduleStorage()
     }
 
     func stopStorageUpdates() {
@@ -115,11 +117,13 @@ final class MetricsSampler {
         storageUpdatesActive = false
     }
 
-    private func scheduleStorageTimer() {
+    private func scheduleStorage() {
         storageTimer?.invalidate()
         storageTimer = nil
+        
         guard cpuTimer != nil, storageUpdatesActive, !storageOnlyOnOpen else { return }
-        storageTimer = repeatingTimer(seconds: storageMinutes * 60) { [weak self] in
+        
+        storageTimer = repeatingTimer(seconds: storageInterval * 60) { [weak self] in
             self?.sampleStorage()
         }
     }

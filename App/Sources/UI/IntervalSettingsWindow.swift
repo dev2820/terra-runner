@@ -78,7 +78,7 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
         if !isVisible {
             cpuField.integerValue = sampler.cpuInterval
             memoryField.integerValue = sampler.memoryInterval
-            storageField.integerValue = sampler.storageMinutes
+            storageField.integerValue = sampler.storageInterval
             onlyOnOpen.state = sampler.storageOnlyOnOpen ? .on : .off
             updateControls()
         }
@@ -94,22 +94,22 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
 
     private var cpuSeconds: Int? { value(cpuField, in: MetricsSampler.intervalRange) }
     private var memorySeconds: Int? { value(memoryField, in: MetricsSampler.intervalRange) }
-    private var storageMinutes: Int? { value(storageField, in: MetricsSampler.storageMinuteRange) }
+    private var storageInterval: Int? { value(storageField, in: MetricsSampler.storageMinuteRange) }
 
     @objc private func updateControls() {
         storageField.isEnabled = onlyOnOpen.state != .on
-        applyButton.isEnabled = cpuSeconds != nil && memorySeconds != nil && (!storageField.isEnabled || storageMinutes != nil)
+        applyButton.isEnabled = cpuSeconds != nil && memorySeconds != nil && (!storageField.isEnabled || storageInterval != nil)
     }
 
     func controlTextDidChange(_ notification: Notification) { updateControls() }
 
     @objc private func applySettings() {
         let openOnly = onlyOnOpen.state == .on
-        guard let cpuSeconds, let memorySeconds, openOnly || storageMinutes != nil else { NSSound.beep(); return }
+        guard let cpuSeconds, let memorySeconds, openOnly || storageInterval != nil else { NSSound.beep(); return }
         sampler.cpuInterval = cpuSeconds
         sampler.memoryInterval = memorySeconds
         sampler.storageOnlyOnOpen = openOnly
-        if !openOnly, let minutes = storageMinutes { sampler.storageMinutes = minutes }
+        if !openOnly, let minutes = storageInterval { sampler.storageInterval = minutes }
         close()
     }
 }
