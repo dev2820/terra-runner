@@ -1,6 +1,6 @@
 import AppKit
 
-final class StorageGagueRow: MetricMenuRow {
+final class StorageGaugeRow: MetricMenuRow {
     private var usedFraction: Double?
 
     func update(usedFraction: Double?, reading: String) {

@@ -1,4 +1,5 @@
 import Darwin
+import OSLog
 
 enum CPUSample {
     case waiting, unavailable
@@ -10,10 +11,31 @@ enum CPUSample {
     }
 }
 
-struct CPUSampler {
+final class CPUSampler {
+    private let onSample: (CPUSample) -> Void
     private var previous: [UInt32]?
+    private var hasReading = false
 
-    mutating func read() -> CPUSample {
+    init(onSample: @escaping (CPUSample) -> Void) {
+        self.onSample = onSample
+    }
+
+    func sample() {
+        let result = read()
+        let hasUsage = result.usage != nil
+        if hasUsage && !hasReading { Logger().info("CPU sampling started") }
+        hasReading = hasUsage
+        onSample(result)
+    }
+
+    func resetBaseline() {
+        previous = nil
+        hasReading = false
+    }
+
+    func primeBaseline() { _ = read() }
+
+    private func read() -> CPUSample {
         var load = host_cpu_load_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: load) / MemoryLayout<integer_t>.size)
         let capacity = Int(count)

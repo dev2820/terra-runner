@@ -12,7 +12,11 @@ enum MemorySample {
 }
 
 struct MemorySampler {
-    func read() -> MemorySample {
+    let onSample: (MemorySample) -> Void
+
+    func sample() { onSample(read()) }
+
+    private func read() -> MemorySample {
         var stats = vm_statistics64_data_t()
         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: stats) / MemoryLayout<integer_t>.size)
         let capacity = Int(count)

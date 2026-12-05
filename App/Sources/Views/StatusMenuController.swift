@@ -1,17 +1,23 @@
 import AppKit
 
 final class StatusMenuController: NSObject, NSMenuDelegate {
-    private let metrics: MetricMenuSection
-    private let sampler: MetricsSampler
+    private let metrics = MetricMenuSection()
+    private weak var button: NSStatusBarButton?
+    private let onOpen: () -> Void
+    private let onOpenSettings: () -> Void
     private let approvalRow = NSMenuItem()
-    private lazy var settingsWindow = IntervalSettingsWindow(sampler: sampler)
 
-    init(metrics: MetricMenuSection, sampler: MetricsSampler) {
-        self.metrics = metrics
-        self.sampler = sampler
+    init(onOpen: @escaping () -> Void, onOpenSettings: @escaping () -> Void) {
+        self.onOpen = onOpen
+        self.onOpenSettings = onOpenSettings
     }
 
+    func updateCPU(_ cpu: CPUSample) { metrics.updateCPU(cpu, button: button) }
+    func updateMemory(_ memory: MemorySample) { metrics.updateMemory(memory) }
+    func updateStorage(_ storage: StorageSample) { metrics.updateStorage(storage) }
+
     func configureMenu(for item: NSStatusItem) {
+        button = item.button
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -36,7 +42,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         approvalRow.isHidden = !LoginItem.requiresApproval
         metrics.menuWillOpen()
-        sampler.sampleStorage()
+        onOpen()
     }
 
     func menuDidClose(_ menu: NSMenu) {
@@ -45,7 +51,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     @objc private func openLoginSettings() { LoginItem.openSettings() }
 
-    @objc private func openSettings() { settingsWindow.present() }
+    @objc private func openSettings() { onOpenSettings() }
 
     @objc private func openActivityMonitor() {
         let workspace = NSWorkspace.shared

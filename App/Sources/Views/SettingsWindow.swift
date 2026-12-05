@@ -1,20 +1,20 @@
 import AppKit
 
-final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
-    private let sampler: MetricsSampler
+final class SettingsWindow: NSWindow, NSTextFieldDelegate {
+    private let onApply: (SamplingIntervals) -> Void
     private let cpuField = NSTextField()
     private let memoryField = NSTextField()
     private let applyButton = NSButton()
 
-    init(sampler: MetricsSampler) {
-        self.sampler = sampler
+    init(onApply: @escaping (SamplingIntervals) -> Void) {
+        self.onApply = onApply
         super.init(contentRect: NSRect(x: 0, y: 0, width: 340, height: 220),
                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = "\(ProcessInfo.processInfo.processName) 설정"
         isReleasedWhenClosed = false
 
-        let cpuRow = intervalRow(cpuField, metric: "CPU", label: "갱신 주기", unit: "초", range: MetricsSampler.intervalRange)
-        let memoryRow = intervalRow(memoryField, metric: "Memory", label: "갱신 주기", unit: "초", range: MetricsSampler.intervalRange)
+        let cpuRow = intervalRow(cpuField, metric: "CPU", label: "갱신 주기", unit: "초", range: SamplingIntervals.range)
+        let memoryRow = intervalRow(memoryField, metric: "Memory", label: "갱신 주기", unit: "초", range: SamplingIntervals.range)
 
         let rows = NSStackView(views: [
             sectionTitle("CPU"), cpuRow,
@@ -67,10 +67,10 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
         return row
     }
 
-    func present() {
+    func present(intervals: SamplingIntervals) {
         if !isVisible {
-            cpuField.integerValue = sampler.cpuInterval
-            memoryField.integerValue = sampler.memoryInterval
+            cpuField.integerValue = intervals.cpu
+            memoryField.integerValue = intervals.memory
             updateControls()
         }
         NSApp.activate(ignoringOtherApps: true)
@@ -83,8 +83,8 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
         return n
     }
 
-    private var cpuSeconds: Int? { value(cpuField, in: MetricsSampler.intervalRange) }
-    private var memorySeconds: Int? { value(memoryField, in: MetricsSampler.intervalRange) }
+    private var cpuSeconds: Int? { value(cpuField, in: SamplingIntervals.range) }
+    private var memorySeconds: Int? { value(memoryField, in: SamplingIntervals.range) }
 
     private func updateControls() {
         applyButton.isEnabled = cpuSeconds != nil && memorySeconds != nil
@@ -94,8 +94,7 @@ final class IntervalSettingsWindow: NSWindow, NSTextFieldDelegate {
 
     @objc private func applySettings() {
         guard let cpuSeconds, let memorySeconds else { NSSound.beep(); return }
-        sampler.cpuInterval = cpuSeconds
-        sampler.memoryInterval = memorySeconds
+        onApply(SamplingIntervals(cpu: cpuSeconds, memory: memorySeconds))
         close()
     }
 }

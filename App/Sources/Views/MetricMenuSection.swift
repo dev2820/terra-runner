@@ -4,7 +4,7 @@ final class MetricMenuSection {
     private let cpuRow = NSMenuItem()
     private let memoryRow = NSMenuItem()
     private let storageRow = NSMenuItem()
-    private let storageView = StorageGagueRow(metric: "Storage")
+    private let storageView = StorageGaugeRow(metric: "Storage")
     private let cpuGraph = MetricGraphRow(metric: "CPU")
     private let memoryGraph = MetricGraphRow(metric: "Memory")
     private var menuIsOpen = false

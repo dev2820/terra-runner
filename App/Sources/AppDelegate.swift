@@ -2,24 +2,56 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var item = NSStatusBar.system.statusItem(withLength: 40)
-    private let metrics = MetricMenuSection()
     private var character: CharacterSpriteView?
     private var sleepMonitor: SleepMonitor?
-    private lazy var sampler = MetricsSampler(didSampleCPU: { [weak self] cpu in
+    private var intervals = SamplingIntervals.load()
+
+    private lazy var cpuSampler = CPUSampler { [weak self] cpu in
         guard let self else { return }
         
-        metrics.updateCPU(cpu, button: item.button)
+        menuController.updateCPU(cpu)
         character?.update(cpu: cpu.usage)
-    }, didSampleMemory: { [weak self] memory in
+    }
+    private lazy var memorySampler = MemorySampler(onSample: menuController.updateMemory)
+    private lazy var storageSampler = StorageSampler(onSample: menuController.updateStorage)
+
+    private lazy var cpuSchedule = SamplingScheduler(interval: intervals.cpu, action: cpuSampler.sample)
+    private lazy var memorySchedule = SamplingScheduler(interval: intervals.memory, action: memorySampler.sample)
+
+    private lazy var settingsWindow = SettingsWindow { [weak self] updated in
         guard let self else { return }
 
-        metrics.updateMemory(memory)
-    }, didSampleStorage: { [weak self] storage in
+        if updated.cpu != intervals.cpu && cpuSchedule.isRunning {
+            cpuSampler.primeBaseline()
+        }
+        cpuSchedule.setInterval(updated.cpu)
+        memorySchedule.setInterval(updated.memory)
+        intervals = updated
+        intervals.save()
+    }
+    private lazy var menuController: StatusMenuController = StatusMenuController(onOpen: { [weak self] in
+        self?.storageSampler.sample()
+    }, onOpenSettings: { [weak self] in
         guard let self else { return }
 
-        metrics.updateStorage(storage)
+        settingsWindow.present(intervals: intervals)
     })
-    private lazy var menuController = StatusMenuController(metrics: metrics, sampler: sampler)
+
+    private func stopSampling() {
+        cpuSchedule.stop()
+        memorySchedule.stop()
+        character?.pause()
+    }
+
+    private func resumeSampling() {
+        guard !cpuSchedule.isRunning else { return }
+
+        cpuSampler.resetBaseline()
+        cpuSampler.sample()
+        memorySampler.sample()
+        cpuSchedule.start()
+        memorySchedule.start()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = item.button {
@@ -30,13 +62,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoginItem.registerIfNeeded()
         sleepMonitor = SleepMonitor { [weak self] sleeping in
             guard let self else { return }
+
             if sleeping {
-                sampler.pause()
-                character?.pause()
+                stopSampling()
             } else {
-                sampler.resume()
+                resumeSampling()
             }
         }
-        sampler.resume()
+        resumeSampling()
     }
 }

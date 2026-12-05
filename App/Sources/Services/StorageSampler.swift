@@ -6,7 +6,11 @@ enum StorageSample {
 }
 
 struct StorageSampler {
-    func read() -> StorageSample {
+    let onSample: (StorageSample) -> Void
+
+    func sample() { onSample(read()) }
+
+    private func read() -> StorageSample {
         let volume = URL(fileURLWithPath: "/", isDirectory: true)
         guard let values = try? volume.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
               let total = values.volumeTotalCapacity, let available = values.volumeAvailableCapacity,
